@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Calibrador de Sensibilidad · Free Fire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #10141a;
+    --bg-raised: #171d26;
+    --bg-panel: #1c2431;
+    --line: #2a3444;
+    --ember: #ff3b3b;
+    --ember-dim: #a8151a;
+    --cyan: #4fe0e8;
+    --cyan-dim: #2a8f96;
+    --text: #e9edf3;
+    --text-dim: #8b96a8;
+    --text-faint: #5b6577;
+    --good: #59d47c;
+    --font-display: 'Chakra Petch', sans-serif;
+    --font-body: 'IBM Plex Sans', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ---------- ambient HUD scanline ---------- */
+  .scanline-overlay{
+    position: fixed; inset:0; pointer-events:none; z-index: 50;
+    background: repeating-linear-gradient(
+      to bottom, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px,
+      transparent 1px, transparent 3px
+    );
+    mix-blend-mode: overlay;
+  }
+  .scan-sweep{
+    position: fixed; left:0; right:0; height: 140px; z-index: 49; pointer-events:none;
+    background: linear-gradient(to bottom, transparent, rgba(79,224,232,0.05), transparent);
+    animation: sweep 7s linear infinite;
+  }
+  @keyframes sweep{
+    0%{ top:-140px; }
+    100%{ top: 100vh; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .scan-sweep{ animation: none; display:none; }
+    *{ animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  a{ color: var(--cyan); }
+  h1,h2,h3{ font-family: var(--font-display); letter-spacing: 0.01em; margin:0; }
+  .accent{ color: var(--ember); }
+  .accent-cyan{ color: var(--cyan); }
+
+  .wrap{ max-width: 720px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- hero ---------- */
+  .hero{
+    padding: 56px 0 40px;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(255,106,43,0.10), transparent 55%),
+      radial-gradient(circle at 90% 10%, rgba(79,224,232,0.08), transparent 45%);
+    border-bottom: 1px solid var(--line);
+  }
+  .eyebrow{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    color: var(--cyan);
+    display:flex; align-items:center; gap:8px;
+    margin-bottom: 18px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:7px; height:7px; border-radius:50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    animation: blink 1.6s ease-in-out infinite;
+  }
+  @keyframes blink{ 50%{ opacity: 0.25; } }
+
+  h1{
+    font-size: clamp(30px, 7vw, 44px);
+    font-weight: 700;
+    line-height: 1.08;
+  }
+  .sub{
+    color: var(--text-dim);
+    font-size: 15.5px;
+    max-width: 46ch;
+    margin-top: 14px;
+  }
+
+  /* terminal readout */
+  .terminal{
+    margin-top: 26px;
+    background: #0b0e13;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    min-height: 132px;
+  }
+  .terminal .line{ display:flex; gap:10px; padding: 2px 0; opacity:0; animation: appear 0.25s ease forwards; }
+  .terminal .line .k{ color: var(--text-faint); min-width: 168px; }
+  .terminal .line .v{ color: var(--text); }
+  .terminal .line .v.ok{ color: var(--good); }
+  @keyframes appear{ from{ opacity:0; transform: translateY(3px);} to{ opacity:1; transform:none; } }
+  .caret{ display:inline-block; width:7px; height:14px; background: var(--cyan); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+
+  .btn{
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.03em;
+    border: none;
+    border-radius: 9px;
+    padding: 14px 22px;
+    cursor: pointer;
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn:active{ transform: scale(0.98); }
+  .btn-primary{
+    margin-top: 20px;
+    width: 100%;
+    background: linear-gradient(135deg, var(--ember), var(--ember-dim));
+    color: #17110c;
+  }
+  .btn-primary:hover{ filter: brightness(1.08); }
+  .btn-primary:disabled{ opacity: 0.5; cursor: default; }
+  .btn-ghost{
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--text);
+  }
+  .btn-ghost:hover{ border-color: var(--cyan-dim); color: var(--cyan); }
+
+  /* ---------- sections ---------- */
+  section{ padding: 40px 0; border-bottom: 1px solid var(--line); }
+  .section-head{ margin-bottom: 22px; }
+  .section-head .tag{
+    font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.16em;
+    color: var(--text-faint); text-transform: uppercase; display:block; margin-bottom: 6px;
+  }
+  .section-head h2{ font-size: 24px; }
+  .section-head p{ color: var(--text-dim); font-size: 14.5px; margin-top: 8px; }
+
+  /* device readout card */
+  .device-card{
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 22px;
+  }
+  .device-grid{
+    display:grid; grid-template-columns: 1fr 1fr; gap: 14px 20px;
+    font-family: var(--font-mono); font-size: 13px;
+  }
+  .device-grid .d-label{ color: var(--text-faint); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .device-grid .d-value{ color: var(--text); font-size: 14px; margin-top: 2px; }
+  .device-grid .full{ grid-column: 1 / -1; }
+
+  .override{
+    margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line);
+    display:flex; flex-direction:column; gap: 8px;
+  }
+  .override label{ font-size: 12.5px; color: var(--text-dim); }
+  select{
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14.5px;
+    padding: 11px 12px;
+    border-radius: 8px;
+    width: 100%;
+  }
+
+  /* gauges */
+  .gauges{ display:flex; flex-direction:column; gap: 14px; }
+  .gauge{
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .gauge-top{ display:flex; justify-content: space-between; align-items:baseline; margin-bottom: 9px; }
+  .gauge-name{ font-family: var(--font-display); font-weight: 600; font-size: 15px; }
+  .gauge-value{ font-family: var(--font-mono); font-size: 18px; color: var(--ember); }
+  .gauge-track{ height: 8px; background: #0b0e13; border-radius: 6px; overflow:hidden; }
+  .gauge-fill{
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--cyan-dim), var(--cyan));
+    border-radius: 6px;
+    transition: width 0.9s cubic-bezier(.2,.8,.2,1);
+  }
+  .gauge.is-critical .gauge-fill{ background: linear-gradient(90deg, var(--ember-dim), var(--ember)); }
+  .gauge-note{ font-size: 12px; color: var(--text-faint); margin-top: 7px; }
+
+  .result-actions{ display:flex; gap:10px; margin-top: 18px; }
+  .result-actions .btn{ flex:1; }
+
+  details.explainer{
+    margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px; background: var(--bg-raised);
+  }
+  details.explainer summary{
+    cursor:pointer; padding: 12px 0; font-family: var(--font-mono); font-size: 12.5px;
+    color: var(--cyan); letter-spacing: 0.03em; list-style: none;
+  }
+  details.explainer summary::-webkit-details-marker{ display:none; }
+  details.explainer summary::before{ content:"▸ "; }
+  details.explainer[open] summary::before{ content:"▾ "; }
+  details.explainer p{ color: var(--text-dim); font-size: 13.5px; padding-bottom: 14px; }
+
+  /* settings cards */
+  .cards{ display:flex; flex-direction:column; gap: 12px; }
+  .card{
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display:flex; gap:14px;
+  }
+  .card .num{
+    font-family: var(--font-mono); font-size: 12px; color: var(--bg);
+    background: var(--cyan);
+    min-width: 26px; height: 26px; border-radius: 7px;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; font-weight:600;
+  }
+  .card.ember .num{ background: var(--ember); }
+  .card h3{ font-size: 15.5px; margin-bottom: 4px; }
+  .card p{ color: var(--text-dim); font-size: 13.8px; margin:0; }
+  .card .path{
+    display:inline-block; margin-top: 8px; font-family: var(--font-mono); font-size: 11.5px;
+    color: var(--text-faint); background: #0b0e13; padding: 4px 8px; border-radius: 6px;
+  }
+  .badge{
+    display:inline-block; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em;
+    color: var(--good); border: 1px solid var(--good); border-radius: 5px; padding: 2px 6px; margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  footer{ padding: 30px 0 60px; }
+  footer p{ color: var(--text-faint); font-size: 12.5px; line-height: 1.7; }
+
+  .hidden{ display:none !important; }
+
+  @media (max-width: 420px){
+    .device-grid{ grid-template-columns: 1fr; }
+  }
+
+  /* ---------- pantalla de acceso ---------- */
+  #gate{
+    position: fixed; inset:0; z-index: 100;
+    background: var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    padding: 24px;
+  }
+  #gate::before{
+    content:"";
+    position:absolute; inset:0;
+    background: radial-gradient(circle at 50% 20%, rgba(255,59,59,0.10), transparent 55%);
+  }
+  .gate-card{
+    position:relative;
+    width:100%; max-width: 360px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px 24px;
+  }
+  .gate-eyebrow{
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.18em;
+    color: var(--ember); margin-bottom: 10px;
+  }
+  .gate-card h2{ font-size: 21px; margin-bottom: 6px; }
+  .gate-card p{ color: var(--text-dim); font-size: 13.5px; margin: 0 0 18px; }
+  .gate-field{ margin-bottom: 12px; }
+  .gate-field label{ display:block; font-size: 12px; color: var(--text-faint); margin-bottom: 6px; font-family: var(--font-mono); }
+  .gate-field input{
+    width:100%; background: var(--bg-raised); border: 1px solid var(--line); color: var(--text);
+    font-family: var(--font-mono); font-size: 15px; padding: 11px 12px; border-radius: 8px;
+  }
+  .gate-field input:focus{ outline: none; border-color: var(--ember); }
+  .gate-error{ color: var(--ember); font-size: 12.5px; font-family: var(--font-mono); min-height: 16px; margin: 4px 0 4px; }
+  #gateBtn{ width:100%; margin-top: 6px; background: linear-gradient(135deg, var(--ember), var(--ember-dim)); color:#1a0d0d; }
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="gate-card">
+    <div class="gate-eyebrow">ACCESO RESTRINGIDO</div>
+    <h2>Entra al calibrador</h2>
+    <p>Introduce tus credenciales para continuar.</p>
+    <div class="gate-field">
+      <label for="gateUser">Usuario</label>
+      <input type="text" id="gateUser" autocomplete="username" autocapitalize="none" autocorrect="off">
+    </div>
+    <div class="gate-field">
+      <label for="gatePass">Contraseña</label>
+      <input type="password" id="gatePass" autocomplete="current-password">
+    </div>
+    <div class="gate-error" id="gateError"></div>
+    <button class="btn" id="gateBtn">Entrar</button>
+  </div>
+</div>
+
+<div class="scanline-overlay"></div>
+<div class="scan-sweep"></div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">CALIBRADOR TÁCTICO · SOLO AJUSTES OFICIALES</div>
+    <h1>Encuentra tu <span class="accent">sensibilidad exacta</span> en Free Fire</h1>
+    <p class="sub">Analiza la pantalla, densidad de píxeles y tasa de refresco de tu iPhone directamente en el navegador, y calcula una sensibilidad de partida para cada mira. Sin apps, sin perfiles, sin certificados: todo corre en tu Safari.</p>
+
+    <div class="terminal" id="terminal" aria-live="polite">
+      <div class="line" style="animation-delay:0.05s"><span class="k">&gt; sistema</span><span class="v">esperando análisis<span class="caret"></span></span></div>
+    </div>
+
+    <button class="btn btn-primary" id="scanBtn">Analizar mi iPhone</button>
+  </div>
+</header>
+
+<section id="resultsSection" class="hidden">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="tag">01 · Dispositivo</span>
+      <h2>Lo que detectamos</h2>
+      <p>Esto se calcula con datos que tu navegador ya expone (resolución, densidad de píxeles y una prueba real de fotogramas). Nada se envía a ningún servidor.</p>
+    </div>
+
+    <div class="device-card">
+      <div class="device-grid" id="deviceGrid"></div>
+
+      <div class="override">
+        <label for="modelSelect">¿No es tu modelo exacto? Ajusta aquí para afinar el resultado</label>
+        <select id="modelSelect"></select>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <span class="tag">02 · Sensibilidad recomendada</span>
+      <h2>Tu punto de partida</h2>
+      <p>Valores de 0 a 200, iguales a la escala de Free Fire. Úsalos como base y afina ±10 según tu comodidad tras un par de partidas.</p>
+    </div>
+
+    <div class="gauges" id="gauges"></div>
+
+    <div class="result-actions">
+      <button class="btn btn-ghost" id="copyBtn">Copiar valores</button>
+      <button class="btn btn-ghost" id="recalcBtn">Recalcular</button>
+    </div>
+
+    <details class="explainer">
+      <summary>Cómo se calcula esto</summary>
+      <p>Partimos de valores base reportados por la comunidad competitiva de Free Fire para la escala 0-200 actual (no es un simple doblado del 0-100 anterior: en esta escala "General" se mantiene relativamente bajo mientras las miras de zoom suben mucho más). Luego los ajustamos con tres factores medibles de tu equipo: el tamaño físico de pantalla (una pantalla más grande recorre más distancia por el mismo gesto, así que baja un poco la sensibilidad base), la densidad de píxeles o PPI (más precisión táctil permite subir ligeramente el valor) y la tasa de refresco real medida en tu navegador (120 Hz con ProMotion sigue tu dedo con menos retraso, lo que permite sensibilidades más altas y estables, especialmente en miras de zoom). Es un punto de partida orientativo basado en lo que reporta la comunidad, no un dato oficial de Garena: la sensibilidad final siempre depende también de tu forma de agarrar el teléfono y tu preferencia personal.</p>
+    </details>
+  </div>
+</section>
+
+<section id="iosSection">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="tag">03 · Ajustes de iOS</span>
+      <h2>Estabilidad táctil, 100% dentro de Ajustes</h2>
+      <p>Nada de perfiles ni certificados externos: todo esto vive en la app Ajustes de tu iPhone y es totalmente reversible.</p>
+    </div>
+    <div class="cards" id="iosCards"></div>
+  </div>
+</section>
+
+<section id="ffSection" style="border-bottom:none;">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="tag">04 · Dentro de Free Fire</span>
+      <h2>Solo sensibilidad y estabilidad de mira</h2>
+      <p>Nada de ajustes gráficos: únicamente lo que afecta cómo respuesta tu mira. Se personaliza según lo detectado arriba.</p>
+    </div>
+    <div class="cards" id="ffCards"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>
+      Esta herramienta es un cálculo orientativo basado en las características públicas de pantalla de cada iPhone y en pruebas que corren en tu propio navegador. No modifica el sistema, no instala nada y no envía datos a ningún servidor: todo el análisis ocurre en tu dispositivo y desaparece al cerrar la pestaña. No sustituye ajustes finos por práctica ni garantiza resultados dentro del juego.
+    </p>
+    <p style="margin-top:14px; font-family: var(--font-mono); color: var(--text-faint);">Créditos · Void Satan</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     0. ACCESO
+     Nota: esto es solo una pantalla de bienvenida personalizada,
+     no seguridad real — cualquiera con el código fuente puede
+     ver las credenciales. No la uses para proteger nada sensible.
+  ========================================================= */
+  var GATE_USER = "void";
+  var GATE_PASS = "5630";
+
+  function tryUnlock(){
+    var u = document.getElementById("gateUser").value.trim().toLowerCase();
+    var p = document.getElementById("gatePass").value.trim();
+    var err = document.getElementById("gateError");
+    if (u === GATE_USER && p === GATE_PASS){
+      document.getElementById("gate").style.display = "none";
+      document.body.style.overflow = "";
+    } else {
+      err.textContent = "Usuario o contraseña incorrectos.";
+    }
+  }
+
+  document.getElementById("gateBtn").addEventListener("click", tryUnlock);
+  document.getElementById("gatePass").addEventListener("keydown", function(e){
+    if (e.key === "Enter") tryUnlock();
+  });
+
+  /* =========================================================
+     1. TABLA DE DISPOSITIVOS
+     Cada entrada: resolución lógica (pt) x escala -> ficha técnica.
+     Cuando dos modelos comparten resolución+escala, la prueba de
+     refresco real (60 vs ~120 Hz) ayuda a desambiguar Pro vs no-Pro.
+  ========================================================= */
+  var DEVICES = [
+    { id:"se2020",  name:"iPhone SE (2ª/3ª gen) / 8 / 7 / 6s", w:375, h:667, scale:2, ppi:326, inches:4.7, panel:"Retina HD",           hz:60  },
+    { id:"plus8",   name:"iPhone 8 Plus / 7 Plus / 6s Plus",   w:414, h:736, scale:3, ppi:401, inches:5.5, panel:"Retina HD",           hz:60  },
+    { id:"x11pro",  name:"iPhone X / XS / 11 Pro",             w:375, h:812, scale:3, ppi:458, inches:5.8, panel:"Super Retina HD",     hz:60  },
+    { id:"mini",    name:"iPhone 12 mini / 13 mini",           w:375, h:812, scale:3, ppi:476, inches:5.4, panel:"Super Retina XDR",    hz:60  },
+    { id:"xr11",    name:"iPhone XR / 11",                     w:414, h:896, scale:2, ppi:326, inches:6.1, panel:"Liquid Retina",       hz:60  },
+    { id:"xsmax",   name:"iPhone XS Max / 11 Pro Max",         w:414, h:896, scale:3, ppi:458, inches:6.5, panel:"Super Retina HD",     hz:60  },
+    { id:"core61",  name:"iPhone 12 / 12 Pro / 13 / 14",       w:390, h:844, scale:3, ppi:460, inches:6.1, panel:"Super Retina XDR",    hz:60  },
+    { id:"pro61pm", name:"iPhone 13 Pro / 14 (ProMotion)",     w:390, h:844, scale:3, ppi:460, inches:6.1, panel:"Super Retina XDR",    hz:120 },
+    { id:"max67",   name:"iPhone 12 Pro Max / 13 Pro Max / 14 Plus", w:428, h:926, scale:3, ppi:458, inches:6.7, panel:"Super Retina XDR", hz:60 },
+    { id:"max67pm", name:"iPhone 13 Pro Max (ProMotion)",      w:428, h:926, scale:3, ppi:458, inches:6.7, panel:"Super Retina XDR",    hz:120 },
+    { id:"p14",     name:"iPhone 14 Pro / 15 / 15 Plus",       w:393, h:852, scale:3, ppi:460, inches:6.1, panel:"Super Retina XDR",    hz:60  },
+    { id:"p14pm",   name:"iPhone 14 Pro / 15 Pro (ProMotion)", w:393, h:852, scale:3, ppi:460, inches:6.1, panel:"Super Retina XDR",    hz:120 },
+    { id:"p14max",  name:"iPhone 14 Pro Max / 15 Plus",        w:430, h:932, scale:3, ppi:460, inches:6.7, panel:"Super Retina XDR",    hz:60  },
+    { id:"p14maxpm",name:"iPhone 14 Pro Max / 15 Pro Max (ProMotion)", w:430, h:932, scale:3, ppi:460, inches:6.7, panel:"Super Retina XDR", hz:120 },
+    { id:"p16",     name:"iPhone 16 / 16 Plus",                w:393, h:852, scale:3, ppi:460, inches:6.1, panel:"Super Retina XDR",    hz:60  },
+    { id:"p16pro",  name:"iPhone 16 Pro (ProMotion)",          w:402, h:874, scale:3, ppi:460, inches:6.3, panel:"Super Retina XDR",    hz:120 },
+    { id:"p16promax",name:"iPhone 16 Pro Max (ProMotion)",     w:440, h:956, scale:3, ppi:460, inches:6.9, panel:"Super Retina XDR",    hz:120 }
+  ];
+
+  var state = {
+    w:0, h:0, scale:1, measuredHz:60, touchPoints:0,
+    matches: [], chosen: null
+  };
+
+  /* =========================================================
+     2. DETECCIÓN
+  ========================================================= */
+  function detectScreen(){
+    state.w = Math.min(window.screen.width, window.screen.height) === window.screen.width
+      ? window.screen.width : window.screen.height;
+    // usamos el lado corto como "w" lógico para normalizar orientación
+    var sw = window.screen.width, sh = window.screen.height;
+    state.w = Math.min(sw, sh);
+    state.h = Math.max(sw, sh);
+    state.scale = window.devicePixelRatio || 2;
+    state.touchPoints = navigator.maxTouchPoints || 0;
+  }
+
+  function measureRefreshRate(callback){
+    var samples = [];
+    var last = performance.now();
+    var frames = 0;
+    function tick(t){
+      var delta = t - last;
+      if (delta > 0) samples.push(delta);
+      last = t;
+      frames++;
+      if (frames < 40){
+        requestAnimationFrame(tick);
+      } else {
+        samples.sort(function(a,b){ return a-b; });
+        var mid = samples[Math.floor(samples.length/2)] || 16.7;
+        var hz = Math.round(1000 / mid);
+        // agrupamos a las tasas reales que usa iOS
+        if (hz >= 100) hz = 120;
+        else hz = 60;
+        callback(hz);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function findMatches(){
+    var exact = DEVICES.filter(function(d){
+      return d.w === state.w && d.h === state.h && d.scale === state.scale;
+    });
+    if (exact.length === 0){
+      // buscamos el más cercano por diagonal aproximada de puntos
+      var target = Math.sqrt(state.w*state.w + state.h*state.h);
+      exact = DEVICES.slice().sort(function(a,b){
+        return Math.abs(Math.sqrt(a.w*a.w+a.h*a.h) - target) - Math.abs(Math.sqrt(b.w*b.w+b.h*b.h) - target);
+      }).slice(0,1);
+    }
+    return exact;
+  }
+
+  function pickBest(matches){
+    if (matches.length === 1) return matches[0];
+    // si hay varias por resolución compartida, usamos el hz medido para desambiguar
+    var byHz = matches.filter(function(d){ return d.hz === state.measuredHz; });
+    return byHz[0] || matches[0];
+  }
+
+  /* =========================================================
+     3. TERMINAL / TYPEWRITER
+  ========================================================= */
+  function terminalLine(label, value, ok, delay){
+    var el = document.createElement("div");
+    el.className = "line";
+    el.style.animationDelay = delay + "s";
+    el.innerHTML = '<span class="k">&gt; ' + label + '</span><span class="v' + (ok ? ' ok' : '') + '">' + value + '</span>';
+    return el;
+  }
+
+  function runScan(){
+    var scanBtn = document.getElementById("scanBtn");
+    scanBtn.disabled = true;
+    scanBtn.textContent = "Analizando...";
+
+    var term = document.getElementById("terminal");
+    term.innerHTML = "";
+
+    detectScreen();
+
+    measureRefreshRate(function(hz){
+      state.measuredHz = hz;
+      state.matches = findMatches();
+      state.chosen = pickBest(state.matches);
+
+      var lines = [
+        ["resolución lógica", state.w + " × " + state.h + " pt"],
+        ["factor de escala", "@" + state.scale + "x"],
+        ["tasa de refresco medida", hz + " Hz" + (hz === 120 ? " (ProMotion)" : ""), true],
+        ["puntos de contacto", state.touchPoints],
+        ["modelo estimado", state.chosen.name, true],
+        ["densidad", "~" + state.chosen.ppi + " ppi · " + state.chosen.panel],
+        ["diagonal aproximada", state.chosen.inches + '"']
+      ];
+
+      lines.forEach(function(l, i){
+        term.appendChild(terminalLine(l[0], l[1], l[2], i * 0.18));
+      });
+
+      setTimeout(function(){
+        var last = document.createElement("div");
+        last.className = "line";
+        last.style.animationDelay = (lines.length * 0.18) + "s";
+        last.innerHTML = '<span class="k">&gt; sistema</span><span class="v ok">análisis completo<span class="caret"></span></span>';
+        term.appendChild(last);
+      }, lines.length * 180);
+
+      setTimeout(function(){
+        scanBtn.textContent = "Analizar de nuevo";
+        scanBtn.disabled = false;
+        renderResults();
+      }, lines.length * 180 + 400);
+    });
+  }
+
+  /* =========================================================
+     4. CÁLCULO DE SENSIBILIDAD
+  ========================================================= */
+  var CATEGORIES = [
+    { key:"general",  label:"General",        base:95  },
+    { key:"reddot",   label:"Punto Rojo",     base:172 },
+    { key:"scope2x",  label:"Mira 2x",        base:185 },
+    { key:"scope4x",  label:"Mira 4x",        base:180 },
+    { key:"sniper",   label:"Mira Francotirador", base:67, critical:true },
+    { key:"freelook", label:"Vista Libre",    base:165 }
+  ];
+
+  var SCALE_MAX = 200;
+
+  function computeSensitivities(device, hz){
+    var sizeFactor = clamp(6.4 / device.inches, 0.85, 1.15);
+    var ppiFactor = clamp(device.ppi / 440, 0.95, 1.06);
+    var hzBonus = hz === 120 ? 1 : 0;
+
+    return CATEGORIES.map(function(cat){
+      var value = cat.base * sizeFactor * ppiFactor;
+      // el bono de 120Hz pesa más en miras de zoom, donde el seguimiento fino importa
+      var zoomWeight = cat.key === "sniper" ? 12 : (cat.key === "scope4x" || cat.key === "scope2x") ? 10 : 6;
+      value += hzBonus * zoomWeight;
+      value = Math.round(clamp(value, 0, SCALE_MAX));
+      return { key:cat.key, label:cat.label, value:value, critical: !!cat.critical };
+    });
+  }
+
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+  /* =========================================================
+     5. RENDER
+  ========================================================= */
+  function renderResults(){
+    document.getElementById("resultsSection").classList.remove("hidden");
+
+    populateDeviceGrid();
+    populateModelSelect();
+    var sens = computeSensitivities(state.chosen, state.measuredHz);
+    renderGauges(sens);
+    renderIosCards(state.chosen, state.measuredHz);
+    renderFfCards(state.chosen, state.measuredHz);
+
+    document.getElementById("resultsSection").scrollIntoView({ behavior:"smooth", block:"start" });
+  }
+
+  function populateDeviceGrid(){
+    var d = state.chosen;
+    var grid = document.getElementById("deviceGrid");
+    grid.innerHTML = "";
+    var rows = [
+      ["Modelo estimado", d.name, true],
+      ["Tasa de refresco", state.measuredHz + " Hz" + (state.measuredHz === 120 ? " · ProMotion" : "")],
+      ["Panel", d.panel],
+      ["Densidad", "~" + d.ppi + " ppi"],
+      ["Tamaño de pantalla", d.inches + ' "'],
+      ["Resolución lógica", d.w + " × " + d.h + " pt (@" + state.scale + "x)"]
+    ];
+    rows.forEach(function(r){
+      var full = r[2] ? " full" : "";
+      var cell = document.createElement("div");
+      cell.className = "d-item" + full;
+      cell.innerHTML = '<div class="d-label">' + r[0] + '</div><div class="d-value">' + r[1] + '</div>';
+      if (r[2]) cell.classList.add("full");
+      grid.appendChild(cell);
+    });
+  }
+
+  function populateModelSelect(){
+    var sel = document.getElementById("modelSelect");
+    sel.innerHTML = "";
+    DEVICES.forEach(function(d){
+      var opt = document.createElement("option");
+      opt.value = d.id;
+      opt.textContent = d.name + " · " + d.inches + '"' + " · " + d.hz + "Hz";
+      if (d.id === state.chosen.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.onchange = function(){
+      var found = DEVICES.filter(function(d){ return d.id === sel.value; })[0];
+      if (found){
+        state.chosen = found;
+        state.measuredHz = found.hz;
+        populateDeviceGrid();
+        renderGauges(computeSensitivities(state.chosen, state.measuredHz));
+        renderIosCards(state.chosen, state.measuredHz);
+        renderFfCards(state.chosen, state.measuredHz);
+      }
+    };
+  }
+
+  function renderGauges(sens){
+    var wrap = document.getElementById("gauges");
+    wrap.innerHTML = "";
+    sens.forEach(function(s, i){
+      var g = document.createElement("div");
+      g.className = "gauge" + (s.critical ? " is-critical" : "");
+      g.innerHTML =
+        '<div class="gauge-top"><span class="gauge-name">' + s.label + '</span><span class="gauge-value">' + s.value + '</span></div>' +
+        '<div class="gauge-track"><div class="gauge-fill" style="width:0%"></div></div>' +
+        '<div class="gauge-note">' + gaugeNote(s.key) + '</div>';
+      wrap.appendChild(g);
+      setTimeout(function(){
+        g.querySelector(".gauge-fill").style.width = (s.value / SCALE_MAX * 100) + "%";
+      }, 60 + i * 70);
+    });
+    window._lastSens = sens;
+  }
+
+  function gaugeNote(key){
+    var notes = {
+      general: "Movimiento libre de cámara y disparo desde la cadera.",
+      reddot: "Mira reflex / holográfica, distancias cortas-medias.",
+      scope2x: "Zoom bajo, buen equilibrio entre precisión y reacción.",
+      scope4x: "Zoom medio, prioriza control fino sobre velocidad.",
+      sniper: "Zoom alto: valores bajos evitan pasarte del objetivo.",
+      freelook: "Cámara libre sin disparar, suele ir casi al máximo."
+    };
+    return notes[key] || "";
+  }
+
+  function renderIosCards(device, hz){
+    var cards = [
+      {
+        title: "Duración y sensibilidad del toque",
+        text: "Ajusta cuánto tiempo debe mantenerse un toque para registrarse. Un valor más bajo hace que Free Fire responda de forma más inmediata a tus disparos y giros.",
+        path: "Ajustes → Accesibilidad → Táctil → Duración del toque"
+      },
+      {
+        title: "Modo Juego (Enfoque)",
+        text: "Silencia notificaciones y llamadas mientras juegas, evitando que una alerta interrumpa tu partida justo en un tiroteo.",
+        path: "Ajustes → Enfoque → Añadir Enfoque → Juego"
+      },
+      {
+        title: "Actualización en segundo plano",
+        text: "Desactívala solo para apps que no uses mientras juegas, así liberas CPU/RAM y reduces microcortes táctiles.",
+        path: "Ajustes → General → Actualización de apps en segundo plano"
+      },
+      {
+        title: "Brillo fijo y Modo de bajo consumo",
+        text: "Desactiva el brillo automático para que la pantalla no varíe de tacto/contraste a medio combate, y confirma que el Modo de bajo consumo esté apagado, ya que limita el rendimiento táctil y gráfico.",
+        path: "Ajustes → Pantalla y brillo · Ajustes → Batería"
+      }
+    ];
+
+    if (device.hz === 120){
+      cards.splice(1, 0, {
+        title: "Aprovecha los 120 Hz (ProMotion)",
+        text: "Tu pantalla puede refrescar hasta 120 veces por segundo. Confirma que 'Limitar velocidad de fotogramas' esté desactivado en Accesibilidad para no capar el tacto por debajo de tu hardware.",
+        path: "Ajustes → Accesibilidad → Movimiento → Velocidades de fotogramas"
+      });
+    }
+
+    if (device.inches <= 5.0){
+      cards.push({
+        title: "Pantalla compacta: reduce elementos en pantalla",
+        text: "En una pantalla de " + device.inches + '" cada centímetro cuenta. Baja el tamaño de los botones táctiles dentro de Free Fire para tener más espacio libre de pulgar.',
+        path: "Dentro del juego → Ajustes → HUD"
+      });
+    }
+
+    var wrap = document.getElementById("iosCards");
+    wrap.innerHTML = "";
+    cards.forEach(function(c, i){
+      var el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML =
+        '<div class="num">' + String(i+1).padStart(2,"0") + '</div>' +
+        '<div><h3>' + c.title + '</h3><p>' + c.text + '</p><span class="path">' + c.path + '</span></div>';
+      wrap.appendChild(el);
+    });
+  }
+
+  function renderFfCards(device, hz){
+    var cards = [
+      {
+        title: "Aplicar tu sensibilidad calculada",
+        text: "Copia los seis valores de arriba (escala 0-200) y pégalos uno por uno en cada categoría dentro de Ajustes → Sensibilidad del juego.",
+        badge: null
+      },
+      {
+        title: "Tamaño y posición del botón de disparo",
+        text: "Un botón entre 45% y 55% de tamaño funciona bien para la mayoría. Colócalo con espacio libre por encima para poder arrastrar hacia arriba sin salirte de la pantalla; esto influye directo en cómo controlas el retroceso.",
+        badge: null
+      }
+    ];
+
+    var wrap = document.getElementById("ffCards");
+    wrap.innerHTML = "";
+    cards.forEach(function(c, i){
+      var el = document.createElement("div");
+      el.className = "card ember";
+      el.innerHTML =
+        '<div class="num">' + String(i+1).padStart(2,"0") + '</div>' +
+        '<div><h3>' + c.title + (c.badge ? '<span class="badge">' + c.badge + '</span>' : '') + '</h3><p>' + c.text + '</p></div>';
+      wrap.appendChild(el);
+    });
+  }
+
+  /* =========================================================
+     6. ACCIONES
+  ========================================================= */
+  document.getElementById("scanBtn").addEventListener("click", runScan);
+  document.getElementById("recalcBtn").addEventListener("click", runScan);
+
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var sens = window._lastSens || [];
+    var text = sens.map(function(s){ return s.label + ": " + s.value; }).join("\n");
+    var btn = document.getElementById("copyBtn");
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){
+        var original = btn.textContent;
+        btn.textContent = "¡Copiado!";
+        setTimeout(function(){ btn.textContent = original; }, 1500);
+      });
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
